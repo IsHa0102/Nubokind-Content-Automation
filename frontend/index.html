@@ -184,17 +184,6 @@
       transform: translateY(-1px);
     }
 
-    .btn-infographic {
-      background: #2a1e2e;
-      color: #d08ad0;
-      border: 1px solid #5a3a66;
-    }
-
-    .btn-infographic:hover:not(:disabled) {
-      background: #361e3e;
-      transform: translateY(-1px);
-    }
-
     .btn-copy {
       background: transparent;
       color: #888;
@@ -470,36 +459,209 @@
       border-color: #3a663a;
     }
 
-    /* ── Infographic Output ── */
-    .infographic-preview-wrap {
-      display: none;
-      margin-top: 14px;
-      text-align: center;
-    }
-
-    .infographic-preview-wrap.visible {
-      display: block;
-    }
-
-    .infographic-preview {
-      width: 100%;
-      max-width: 480px;
-      border-radius: 10px;
-      border: 1px solid #2a2a33;
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .infographic-actions {
+    /* ── Weekly Titles ── */
+    .weekly-header {
       display: flex;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 10px;
-      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 12px;
     }
 
-    .badge-infographic {
-      background: #2a1e3a;
-      color: #c080d0;
+    .weekly-header .card-title {
+      margin-bottom: 0;
+    }
+
+    .weekly-insights {
+      background: #0f0f11;
+      border: 1px solid #222;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.8rem;
+      color: #999;
+      line-height: 1.5;
+    }
+
+    .weekly-insights ul {
+      margin: 4px 0 8px 18px;
+    }
+
+    .weekly-insights strong {
+      color: #bbb;
+    }
+
+    .title-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: #0f0f11;
+      border: 1px solid #222;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+    }
+
+    .title-item.selected {
+      border-color: #4a4aee;
+    }
+
+    .title-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title-text {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #e8e8e8;
+      margin-bottom: 6px;
+    }
+
+    .title-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .title-keywords,
+    .title-reason {
+      font-size: 0.75rem;
+      color: #777;
+      line-height: 1.45;
+    }
+
+    .title-reason {
+      color: #5f5f6a;
+      font-style: italic;
+      margin-top: 3px;
+    }
+
+    .btn-use {
+      flex: none;
+      min-width: unset;
+      padding: 7px 14px;
+      font-size: 0.78rem;
+      background: #4a4aee;
+      color: #fff;
+    }
+
+    .btn-use:hover:not(:disabled) {
+      background: #5a5aff;
+    }
+
+    .weekly-status {
+      color: #555;
+      font-size: 0.82rem;
+      text-align: center;
+      padding: 20px;
+    }
+    /* ── Improve Existing Blogs ── */
+    .seo-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .seo-tab {
+      background: transparent;
+      color: #777;
+      border: 1px solid #2a2a33;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .seo-tab.active {
+      color: #fff;
+      border-color: #4a4aee;
+      background: #1e1e3a;
+    }
+
+    .seo-hint {
+      font-size: 0.78rem;
+      color: #666;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .title-text a,
+    .conflict-page a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .title-text a:hover,
+    .conflict-page a:hover {
+      text-decoration: underline;
+    }
+
+    .fix-row {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      font-size: 0.8rem;
+      margin: 6px 0;
+    }
+
+    .fix-label {
+      flex: none;
+      width: 70px;
+      color: #555;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+    }
+
+    .fix-old {
+      color: #666;
+      text-decoration: line-through;
+      flex: 1;
+    }
+
+    .fix-new {
+      color: #cfcfe8;
+      flex: 1;
+    }
+
+    .conflict-page {
+      font-size: 0.8rem;
+      color: #aaa;
+      margin: 4px 0;
+    }
+
+    .conflict-page span {
+      color: #555;
+      font-size: 0.74rem;
+      margin-left: 6px;
+    }
+
+    .pack {
+      margin-top: 12px;
+      border-top: 1px solid #222;
+      padding-top: 12px;
+      font-size: 0.8rem;
+      color: #999;
+      line-height: 1.5;
+    }
+
+    .pack p {
+      margin-bottom: 8px;
+    }
+
+    .pack strong {
+      color: #bbb;
+    }
+
+    .pack ul {
+      margin: 4px 0 10px 18px;
+    }
+
+    .pack-html {
+      min-height: 180px;
+      margin: 6px 0 12px;
     }
   </style>
 </head>
@@ -510,6 +672,18 @@
     <div class="header">
       <h1>Nubokind Content Generator</h1>
       <p>Generate Shopify blogs and Medium articles with AI</p>
+    </div>
+
+    <!-- Weekly Titles Card (Search Console via OpenSEO -> Claude) -->
+    <div class="card" id="weeklyCard">
+      <div class="weekly-header">
+        <div class="card-title">This Week's Titles <span id="weeklyWeek" style="color:#444;text-transform:none;letter-spacing:0;"></span></div>
+        <button class="btn btn-copy" id="btnRefreshTitles" onclick="loadWeeklyTitles(true)">↻ Refresh</button>
+      </div>
+      <div id="weeklyInsights"></div>
+      <div id="weeklyList">
+        <div class="weekly-status">Loading this week's titles…</div>
+      </div>
     </div>
 
     <!-- Input Card -->
@@ -559,23 +733,10 @@
         </div>
       </div>
 
-      <div class="field" style="margin-top:4px;">
-        <label for="infographicFormat">Infographic Format</label>
-        <select id="infographicFormat">
-          <option value="FACT">FACT — Lavender / Expert</option>
-          <option value="MYTH">MYTH — Amber / Attention</option>
-          <option value="THIS vs THAT">THIS vs THAT — Blue &amp; Peach / Comparison</option>
-          <option value="IF YOUR BABY">IF YOUR BABY — Sky Blue / Reassuring</option>
-          <option value="DO THIS, NOT THAT">DO THIS, NOT THAT — Mint / Actionable</option>
-        </select>
-      </div>
-
       <div class="btn-row">
         <button class="btn btn-blog" id="btnBlog" onclick="generateBlog()">Generate Blog</button>
         <button class="btn btn-article" id="btnArticle" onclick="generateArticle()">Generate Article</button>
         <button class="btn btn-both" id="btnBoth" onclick="generateBoth()">Generate Both</button>
-        <button class="btn btn-infographic" id="btnInfographic" onclick="generateInfographic()">🖼 Generate
-          Infographic</button>
       </div>
 
       <div class="loading" id="loadingIndicator">
@@ -646,23 +807,19 @@
       <textarea class="output-box" id="mediumOutput" readonly placeholder="Medium article will appear here…"></textarea>
     </div>
 
-    <!-- Infographic Output Card -->
-    <div class="card" id="infographicCard">
-      <div class="output-header">
-        <span class="output-label">WhatsApp Infographic</span>
-        <span id="infographicFormatBadge" style="font-size:0.72rem;color:#888;"></span>
+    <!-- Improve Existing Blogs Card (Search Console via OpenSEO) -->
+    <div class="card">
+      <div class="weekly-header">
+        <div class="card-title">Improve Existing Blogs</div>
+        <button class="btn btn-copy" id="btnSeoRefresh" style="display:none;" onclick="showSeoTab(seoState.tab, true)">↻ Refresh</button>
       </div>
-      <div class="infographic-preview-wrap" id="infographicWrap">
-        <img id="infographicImg" class="infographic-preview" alt="Generated infographic" />
-        <div class="infographic-actions">
-          <a id="infographicDownload" href="#" target="_blank" download="nubo-infographic.png"
-            style="font-size:0.8rem;color:#d08ad0;text-decoration:underline;border:1px solid #5a3a66;padding:6px 14px;border-radius:6px;background:#2a1e2e;">
-            ⬇ Open / Download
-          </a>
-        </div>
+      <div class="seo-tabs">
+        <button class="seo-tab" data-tab="ctr" onclick="showSeoTab('ctr')">Meta Title Fixes</button>
+        <button class="seo-tab" data-tab="candidates" onclick="showSeoTab('candidates')">Refresh Posts</button>
+        <button class="seo-tab" data-tab="conflicts" onclick="showSeoTab('conflicts')">Competing Pages</button>
       </div>
-      <div id="infographicEmpty" style="color:#444;font-size:0.82rem;text-align:center;padding:40px 20px;">
-        Click "Generate Infographic" to create a WhatsApp-ready image
+      <div id="seoTabBody">
+        <div class="weekly-status">Pick a tab to see what to fix on blogs you've already published.</div>
       </div>
     </div>
 

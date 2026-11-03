@@ -3,9 +3,10 @@ import cors from "cors";
 import dotenv from "dotenv";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
 import { fileURLToPath } from "url";
 import keywordMap from "./keywordMap.js";
+import { getWeeklyTitles } from "./weeklyTitles.js";
+import { getCtrFixes, getRefreshCandidates, buildRefreshPack, getRelatedBlogs, getCannibalization } from "./seoInsights.js";
 
 import {
   blogGeneralPrompt,
@@ -13,10 +14,8 @@ import {
   blogSalesPrompt,
   mediumStoryPrompt,
   mediumSciencePrompt,
-  mediumSoftSalesPrompt,
-  buildInfographicContentPrompt
+  mediumSoftSalesPrompt
 } from "./promptTemplates.js";
-import { renderInfographic } from "./infographicRenderer.js";
 
 dotenv.config();
 
@@ -33,21 +32,29 @@ const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
 });
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
-
 // ===== IN-MEMORY HISTORY =====
 const history = [];
 
 // ===== HELPER: Select blog prompt =====
-function selectBlogPrompt(topic, keywords, blogType, description) {
+function selectBlogPrompt(topic, keywords, blogType, description, links = []) {
   if (blogType === "general") {
-    return blogGeneralPrompt(topic, keywords, description);
+    return blogGeneralPrompt(topic, keywords, description, links);
   } else if (blogType === "scientific") {
-    return blogScientificPrompt(topic, keywords, description);
+    return blogScientificPrompt(topic, keywords, description, links);
   } else {
-    return blogSalesPrompt(topic, keywords, "https://nubokind.com", description);
+    return blogSalesPrompt(topic, keywords, "https://nubokind.com", description, links);
+  }
+}
+
+// ===== HELPER: Internal links for a new blog =====
+// Related existing blogs from Search Console. Never blocks generation if OpenSEO is down.
+async function findInternalLinks(topic, keywords) {
+  if (!process.env.OPENSEO_API_KEY) return [];
+  try {
+    return await getRelatedBlogs(topic, keywords);
+  } catch (err) {
+    console.warn("Internal links unavailable:", err.message);
+    return [];
   }
 }
 
@@ -60,6 +67,14 @@ function selectMediumPrompt(topic, keywords, mediumType, description) {
   } else {
     return mediumSoftSalesPrompt(topic, description);
   }
+}
+
+// ===== HELPER: Resolve keywords =====
+// Keywords picked for a weekly title (from Search Console data) go first,
+// followed by the category's standard keyword list.
+function resolveKeywords(category, extraKeywords) {
+  const extra = Array.isArray(extraKeywords) ? extraKeywords.filter(k => typeof k === "string" && k.trim()) : [];
+  return [...new Set([...extra, ...(keywordMap[category] || [])])];
 }
 
 // ===== HELPER: Call Claude =====
@@ -175,15 +190,87 @@ app.get("/history/:id", (req, res) => {
   res.json(item);
 });
 
+// ===== GET /weekly-titles =====
+// 8 data-backed blog titles for the week (Search Console via OpenSEO → Claude).
+// Cached for the week; ?refresh=1 forces a fresh plan.
+app.get("/weekly-titles", async (req, res) => {
+  try {
+    if (!process.env.OPENSEO_API_KEY) {
+      return res.status(500).json({ error: "OPENSEO_API_KEY not configured" });
+    }
+    const data = await getWeeklyTitles(callClaude, { refresh: req.query.refresh === "1" });
+    res.json(data);
+  } catch (error) {
+    console.error("ERROR /weekly-titles:", error);
+    res.status(500).json({ error: "Could not build this week's titles", detail: error.message });
+  }
+});
+
+// ===== SEO: improve existing blogs (Search Console via OpenSEO) =====
+function requireOpenSeo(res) {
+  if (process.env.OPENSEO_API_KEY) return true;
+  res.status(500).json({ error: "OPENSEO_API_KEY not configured" });
+  return false;
+}
+
+// Meta title/description rewrites for pages that rank but don't get clicked (cached weekly)
+app.get("/seo/ctr-fixes", async (req, res) => {
+  if (!requireOpenSeo(res)) return;
+  try {
+    res.json(await getCtrFixes(callClaude, { refresh: req.query.refresh === "1" }));
+  } catch (error) {
+    console.error("ERROR /seo/ctr-fixes:", error);
+    res.status(500).json({ error: "Could not build meta title fixes", detail: error.message });
+  }
+});
+
+// Blog posts ranking in positions 5–20 — best candidates for a refresh
+app.get("/seo/refresh-candidates", async (req, res) => {
+  if (!requireOpenSeo(res)) return;
+  try {
+    res.json(await getRefreshCandidates());
+  } catch (error) {
+    console.error("ERROR /seo/refresh-candidates:", error);
+    res.status(500).json({ error: "Could not load refresh candidates", detail: error.message });
+  }
+});
+
+// Update pack (new sections, FAQs, fixes, meta) for one existing post
+app.post("/seo/refresh-blog", async (req, res) => {
+  if (!requireOpenSeo(res)) return;
+  const { url } = req.body;
+  if (!url || !/^https:\/\/nubokind\.com\/blogs\//.test(url)) {
+    return res.status(400).json({ error: "A nubokind.com blog URL is required" });
+  }
+  try {
+    res.json(await buildRefreshPack(callClaude, url));
+  } catch (error) {
+    console.error("ERROR /seo/refresh-blog:", error);
+    res.status(500).json({ error: "Could not build the refresh pack", detail: error.message });
+  }
+});
+
+// Queries where several of our own blog posts compete (cached weekly)
+app.get("/seo/cannibalization", async (req, res) => {
+  if (!requireOpenSeo(res)) return;
+  try {
+    res.json(await getCannibalization({ refresh: req.query.refresh === "1" }));
+  } catch (error) {
+    console.error("ERROR /seo/cannibalization:", error);
+    res.status(500).json({ error: "Could not load competing pages", detail: error.message });
+  }
+});
+
 // ===== POST /generate-blog =====
 // Response shape:
 // { title, metaTitle, metaDescription, excerpt, content }
 app.post("/generate-blog", async (req, res) => {
   try {
     const { topic, category, blogType, description } = req.body;
-    const keywords = keywordMap[category] || [];
+    const keywords = resolveKeywords(category, req.body.keywords);
 
-    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description);
+    const internalLinks = await findInternalLinks(topic, keywords);
+    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description, internalLinks);
 
     const { text: rawBlogText, truncated } = await callClaude(blogPrompt);
 
@@ -220,6 +307,7 @@ app.post("/generate-blog", async (req, res) => {
       metaDescription,
       excerpt,
       content,
+      internalLinks,
       warning: truncated
         ? "The response was cut off before Claude finished — the blog and/or its meta title/description/excerpt may be incomplete. Try again or use a narrower topic."
         : undefined
@@ -234,7 +322,7 @@ app.post("/generate-blog", async (req, res) => {
 app.post("/generate-article", async (req, res) => {
   try {
     const { topic, category, mediumType, description } = req.body;
-    const keywords = keywordMap[category] || [];
+    const keywords = resolveKeywords(category, req.body.keywords);
 
     const mediumPrompt = selectMediumPrompt(topic, keywords, mediumType || "story", description);
     const { text: articleText } = await callClaude(mediumPrompt);
@@ -265,9 +353,10 @@ app.post("/generate-article", async (req, res) => {
 app.post("/generate", async (req, res) => {
   try {
     const { topic, category, blogType, mediumType, description } = req.body;
-    const keywords = keywordMap[category] || [];
+    const keywords = resolveKeywords(category, req.body.keywords);
 
-    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description);
+    const internalLinks = await findInternalLinks(topic, keywords);
+    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description, internalLinks);
     const mediumPrompt = selectMediumPrompt(topic, keywords, mediumType || "story", description);
 
     const [blogResult, articleResult] = await Promise.all([
@@ -314,82 +403,6 @@ app.post("/generate", async (req, res) => {
   } catch (error) {
     console.error("ERROR /generate:", error);
     res.status(500).json({ error: "Something went wrong" });
-  }
-});
-
-// ===== POST /generate-infographic =====
-// Three-step pipeline:
-//   1. GPT generates factual content + correct source citation
-//   2. gpt-image-1 generates a baby illustration (no text — just the image)
-//   3. Puppeteer renders HTML/CSS template → crisp, readable PNG
-app.post("/generate-infographic", async (req, res) => {
-  try {
-    const { topic, format } = req.body;
-
-    if (!topic) {
-      return res.status(400).json({ error: "topic is required" });
-    }
-
-    const validFormats = ["FACT", "MYTH", "THIS vs THAT", "IF YOUR BABY", "DO THIS, NOT THAT"];
-    const resolvedFormat = validFormats.includes(format) ? format : "FACT";
-
-    if (!process.env.OPENAI_API_KEY) {
-      return res.status(500).json({ error: "OPENAI_API_KEY not configured" });
-    }
-
-    // Step 1: Generate factual content + correct source via GPT
-    let infographicContent = {};
-    try {
-      const contentResponse = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: buildInfographicContentPrompt(topic, resolvedFormat) }],
-        temperature: 0.7
-      });
-      const raw = contentResponse.choices[0].message.content;
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      infographicContent = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
-      console.log("[Infographic] Content ready — source:", infographicContent.sources);
-    } catch (e) {
-      console.warn("[Infographic] Content generation failed, using fallbacks:", e.message);
-    }
-
-    // Step 2: Generate baby illustration only (no text in this image)
-    const illustrationActions = {
-      'FACT': 'sitting calmly and looking curious',
-      'MYTH': 'looking surprised with wide eyes',
-      'THIS vs THAT': 'exploring two objects with interest',
-      'IF YOUR BABY': 'doing an everyday calm activity',
-      'DO THIS, NOT THAT': 'smiling and reaching forward',
-    };
-    const illustrationAction = illustrationActions[resolvedFormat] || 'sitting and smiling happily';
-    const illustrationPrompt = `Cute flat cartoon illustration of an Indian baby ${illustrationAction}. Warm brown skin, dark hair, big expressive eyes. Simple, minimal, friendly style. Solid pastel background. Absolutely no text, letters, words, or labels anywhere in the image. Baby centered and taking up most of the frame.`;
-
-    let illustrationDataUrl = null;
-    try {
-      const illRes = await openai.images.generate({
-        model: "gpt-image-1",
-        prompt: illustrationPrompt,
-        n: 1,
-        size: "1024x1024",
-        quality: "low"
-      });
-      const b64 = illRes.data[0]?.b64_json;
-      if (b64) illustrationDataUrl = `data:image/png;base64,${b64}`;
-      console.log("[Infographic] Illustration ready");
-    } catch (e) {
-      console.warn("[Infographic] Illustration failed (non-fatal):", e.message);
-    }
-
-    // Step 3: Render HTML/CSS template → crisp PNG via Puppeteer
-    const b64 = await renderInfographic(infographicContent, resolvedFormat, illustrationDataUrl);
-    const image_url = `data:image/png;base64,${b64}`;
-
-    console.log("[Infographic] Generated successfully for:", topic);
-    res.json({ image_url });
-  } catch (error) {
-    const detail = error?.response?.data?.error?.message || error?.message || String(error);
-    console.error("ERROR /generate-infographic:", detail);
-    res.status(500).json({ error: "Something went wrong generating the infographic", detail });
   }
 });
 

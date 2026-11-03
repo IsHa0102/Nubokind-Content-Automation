@@ -31,12 +31,16 @@ function getInputs() {
     description: document.getElementById("description").value.trim(),
     category: document.getElementById("category").value,
     blogType: document.getElementById("blogType").value,
-    mediumType: document.getElementById("mediumType").value
+    mediumType: document.getElementById("mediumType").value,
+    // Keywords from a weekly title — only while its title is still in the topic box
+    keywords: selectedTitle && document.getElementById("topic").value.trim() === selectedTitle.title
+      ? selectedTitle.keywords
+      : []
   };
 }
 
 function setLoading(active, message = "Generating content, please wait…") {
-  const btns = ["btnBlog", "btnArticle", "btnBoth", "btnInfographic"];
+  const btns = ["btnBlog", "btnArticle", "btnBoth"];
   const indicator = document.getElementById("loadingIndicator");
   document.getElementById("loadingText").textContent = message;
   btns.forEach(id => document.getElementById(id).disabled = active);
@@ -72,7 +76,7 @@ async function copyOutput(outputId, btnId) {
 // Generate Blog only → POST /generate-blog
 // ─────────────────────────────────────────────
 async function generateBlog() {
-  const { topic, description, category, blogType } = getInputs();
+  const { topic, description, category, blogType, keywords } = getInputs();
   if (!topic) { alert("Please enter a topic."); return; }
 
   setLoading(true, "Generating Shopify blog…");
@@ -83,7 +87,7 @@ async function generateBlog() {
     const data = await safeFetch(`${API}/generate-blog`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic, description, category, blogType })
+      body: JSON.stringify({ topic, description, category, blogType, keywords })
     });
     // Response shape: { title, metaTitle, metaDescription, excerpt, content }
     setOutput("blogOutput", data.content || data.blog || "");
@@ -102,7 +106,7 @@ async function generateBlog() {
 // Generate Article only → POST /generate-article
 // ─────────────────────────────────────────────
 async function generateArticle() {
-  const { topic, description, category, mediumType } = getInputs();
+  const { topic, description, category, mediumType, keywords } = getInputs();
   if (!topic) { alert("Please enter a topic."); return; }
 
   setLoading(true, "Generating Medium article…");
@@ -112,7 +116,7 @@ async function generateArticle() {
     const data = await safeFetch(`${API}/generate-article`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic, description, category, mediumType })
+      body: JSON.stringify({ topic, description, category, mediumType, keywords })
     });
     setOutput("mediumOutput", data.article);
     await refreshHistory();
@@ -128,7 +132,7 @@ async function generateArticle() {
 // Generate Both → POST /generate
 // ─────────────────────────────────────────────
 async function generateBoth() {
-  const { topic, description, category, blogType, mediumType } = getInputs();
+  const { topic, description, category, blogType, mediumType, keywords } = getInputs();
   if (!topic) { alert("Please enter a topic."); return; }
 
   setLoading(true, "Generating blog + article (this takes ~30s)…");
@@ -140,7 +144,7 @@ async function generateBoth() {
     const data = await safeFetch(`${API}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic, description, category, blogType, mediumType })
+      body: JSON.stringify({ topic, description, category, blogType, mediumType, keywords })
     });
     setOutput("blogOutput", data.blog);
     setOutput("mediumOutput", data.medium);
@@ -307,72 +311,236 @@ async function copySeoField(valueId, btnId) {
 }
 
 // ─────────────────────────────────────────────
-// Generate Infographic → POST /generate-infographic
+// Weekly Titles → GET /weekly-titles
 // ─────────────────────────────────────────────
-async function generateInfographic() {
-  const topic = document.getElementById("topic").value.trim();
-  const format = document.getElementById("infographicFormat").value;
+let weeklyTitles = [];
+let selectedTitle = null;
 
-  if (!topic) { alert("Please enter a topic."); return; }
-
-  setLoading(true, "Generating infographic image (this takes ~20s)…");
-  clearInfographicPanel();
+async function loadWeeklyTitles(refresh = false) {
+  const list = document.getElementById("weeklyList");
+  const btn = document.getElementById("btnRefreshTitles");
+  list.innerHTML = `<div class="weekly-status">${refresh ? "Analysing Search Console data and planning new titles (~20s)…" : "Loading this week's titles…"}</div>`;
+  btn.disabled = true;
 
   try {
-    const data = await safeFetch(`${API}/generate-infographic`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic, format })
-    });
-
-    if (data.image_url) {
-      renderInfographic(data.image_url, format);
-    } else {
-      showInfographicError("No image URL returned.");
-    }
+    const data = await safeFetch(`${API}/weekly-titles${refresh ? "?refresh=1" : ""}`);
+    weeklyTitles = data.titles || [];
+    document.getElementById("weeklyWeek").textContent = data.week ? `· week of ${data.week}` : "";
+    renderWeeklyInsights(data.insights);
+    renderWeeklyTitles();
   } catch (err) {
     console.error(err);
-    showInfographicError("Error: " + err.message);
+    list.innerHTML = `<div class="weekly-status" style="color:#cc6655;">Could not load titles: ${escapeHtml(err.message)}</div>`;
   } finally {
-    setLoading(false);
+    btn.disabled = false;
   }
 }
 
-function renderInfographic(imageUrl, format) {
-  const wrap = document.getElementById("infographicWrap");
-  const img = document.getElementById("infographicImg");
-  const dl = document.getElementById("infographicDownload");
-  const empty = document.getElementById("infographicEmpty");
-  const badge = document.getElementById("infographicFormatBadge");
-
-  img.src = imageUrl;
-  dl.href = imageUrl;
-  badge.textContent = format;
-  wrap.classList.add("visible");
-  empty.style.display = "none";
-
-  // Scroll infographic into view
-  document.getElementById("infographicCard").scrollIntoView({ behavior: "smooth", block: "start" });
+function renderWeeklyInsights(insights) {
+  const el = document.getElementById("weeklyInsights");
+  if (!insights) { el.innerHTML = ""; return; }
+  const working = (insights.whatsWorking || []).map(i => `<li>${escapeHtml(i)}</li>`).join("");
+  const kws = (insights.keywordsToPush || []).map(escapeHtml).join(" · ");
+  el.innerHTML = `<div class="weekly-insights">
+    <strong>What's ranking</strong><ul>${working}</ul>
+    <strong>Keywords to push:</strong> ${kws}
+  </div>`;
 }
 
-function clearInfographicPanel() {
-  const wrap = document.getElementById("infographicWrap");
-  const img = document.getElementById("infographicImg");
-  const empty = document.getElementById("infographicEmpty");
-  const badge = document.getElementById("infographicFormatBadge");
-
-  wrap.classList.remove("visible");
-  img.src = "";
-  badge.textContent = "";
-  empty.style.display = "block";
-  empty.textContent = "Generating…";
+function renderWeeklyTitles() {
+  const list = document.getElementById("weeklyList");
+  if (!weeklyTitles.length) {
+    list.innerHTML = `<div class="weekly-status">No titles this week — try Refresh.</div>`;
+    return;
+  }
+  list.innerHTML = weeklyTitles.map((t, i) => `
+    <div class="title-item${selectedTitle === t ? " selected" : ""}">
+      <div class="title-body">
+        <div class="title-text">${escapeHtml(t.title)}</div>
+        <div class="title-meta">
+          <span class="badge badge-blog">${escapeHtml(t.blogType)}</span>
+          <span class="badge badge-article">${escapeHtml(t.category)}</span>
+        </div>
+        <div class="title-keywords">🔑 ${(t.keywords || []).map(escapeHtml).join(", ")}</div>
+        <div class="title-reason">${escapeHtml(t.reason)}</div>
+      </div>
+      <button class="btn btn-use" onclick="useWeeklyTitle(${i})">Use</button>
+    </div>`).join("");
 }
 
-function showInfographicError(msg) {
-  const empty = document.getElementById("infographicEmpty");
-  empty.style.display = "block";
-  empty.textContent = msg;
-  empty.style.color = "#cc6655";
+// Fills the form with a weekly title — its keywords are sent with the next generation
+function useWeeklyTitle(index) {
+  const t = weeklyTitles[index];
+  if (!t) return;
+  selectedTitle = t;
+  document.getElementById("topic").value = t.title;
+  document.getElementById("category").value = t.category;
+  document.getElementById("blogType").value = t.blogType;
+  renderWeeklyTitles();
+  document.getElementById("topic").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ─────────────────────────────────────────────
+// Improve Existing Blogs → /seo/* (Search Console via OpenSEO)
+// ─────────────────────────────────────────────
+const seoState = { tab: null, loaded: {}, ctrFixes: [], candidates: [], packs: {}, conflicts: [] };
+
+const pct = n => `${(n * 100).toFixed(2)}%`;
+const shortUrl = url => url.replace(/^https:\/\/nubokind\.com\/blogs\/[^/]+\//, "");
+
+function showSeoTab(tab, refresh = false) {
+  seoState.tab = tab;
+  document.querySelectorAll(".seo-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.getElementById("btnSeoRefresh").style.display = tab === "candidates" ? "none" : "";
+  if (!seoState.loaded[tab] || refresh) loadSeoTab(tab, refresh);
+  else renderSeoTab();
+}
+
+async function loadSeoTab(tab, refresh) {
+  const body = document.getElementById("seoTabBody");
+  const slow = tab === "ctr" ? " Claude is rewriting meta titles (~30s)…" : "";
+  body.innerHTML = `<div class="weekly-status">Loading Search Console data…${slow}</div>`;
+  try {
+    if (tab === "ctr") {
+      seoState.ctrFixes = (await safeFetch(`${API}/seo/ctr-fixes${refresh ? "?refresh=1" : ""}`)).fixes || [];
+    } else if (tab === "candidates") {
+      seoState.candidates = (await safeFetch(`${API}/seo/refresh-candidates`)).candidates || [];
+    } else {
+      seoState.conflicts = (await safeFetch(`${API}/seo/cannibalization${refresh ? "?refresh=1" : ""}`)).conflicts || [];
+    }
+    seoState.loaded[tab] = true;
+    if (seoState.tab === tab) renderSeoTab();
+  } catch (err) {
+    console.error(err);
+    if (seoState.tab === tab) body.innerHTML = `<div class="weekly-status" style="color:#cc6655;">Error: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderSeoTab() {
+  const body = document.getElementById("seoTabBody");
+  const renderers = { ctr: renderCtrFixes, candidates: renderCandidates, conflicts: renderConflicts };
+  body.innerHTML = renderers[seoState.tab]();
+}
+
+// 1. Meta title fixes
+function renderCtrFixes() {
+  if (!seoState.ctrFixes.length) return `<div class="weekly-status">No pages with a click-through problem this week.</div>`;
+  return `<p class="seo-hint">These posts rank but few searchers click. Paste the new title/description into Shopify → Blog post → Search engine listing.</p>` +
+    seoState.ctrFixes.map((f, i) => `
+    <div class="title-item">
+      <div class="title-body">
+        <div class="title-text"><a href="${escapeHtml(f.url)}" target="_blank">${escapeHtml(shortUrl(f.url))}</a></div>
+        <div class="title-meta">
+          <span class="badge badge-blog">${f.impressions.toLocaleString()} impr</span>
+          <span class="badge badge-desc">CTR ${pct(f.ctr)}</span>
+          <span class="badge badge-article">pos ${f.position}</span>
+          <span class="badge badge-desc">~${f.missedClicks} missed clicks</span>
+        </div>
+        <div class="fix-row"><span class="fix-label">Old title</span><span class="fix-old">${escapeHtml(f.currentMetaTitle || "—")}</span></div>
+        <div class="fix-row"><span class="fix-label">New title</span><span class="fix-new">${escapeHtml(f.newMetaTitle)}</span>
+          <button class="btn-copy-seo" onclick="copyText(seoState.ctrFixes[${i}].newMetaTitle, this)">Copy</button></div>
+        <div class="fix-row"><span class="fix-label">Old desc</span><span class="fix-old">${escapeHtml(f.currentMetaDescription || "—")}</span></div>
+        <div class="fix-row"><span class="fix-label">New desc</span><span class="fix-new">${escapeHtml(f.newMetaDescription)}</span>
+          <button class="btn-copy-seo" onclick="copyText(seoState.ctrFixes[${i}].newMetaDescription, this)">Copy</button></div>
+        <div class="title-keywords">🔍 ${f.topQueries.map(escapeHtml).join(", ")}</div>
+        <div class="title-reason">${escapeHtml(f.why)}</div>
+      </div>
+    </div>`).join("");
+}
+
+// 2. Refresh candidates + packs
+function renderCandidates() {
+  if (!seoState.candidates.length) return `<div class="weekly-status">No posts in positions 5–20 with enough impressions.</div>`;
+  return `<p class="seo-hint">Posts on Google page 1–2 but not in the top spots. "Build refresh" finds the searches each post misses and writes sections + FAQs to add.</p>` +
+    seoState.candidates.map((c, i) => `
+    <div class="title-item" style="flex-direction:column;">
+      <div style="display:flex;gap:12px;width:100%;align-items:flex-start;">
+        <div class="title-body">
+          <div class="title-text"><a href="${escapeHtml(c.url)}" target="_blank">${escapeHtml(c.title)}</a></div>
+          <div class="title-meta">
+            <span class="badge badge-article">pos ${c.position}</span>
+            <span class="badge badge-blog">${c.impressions.toLocaleString()} impr</span>
+            <span class="badge badge-desc">${c.clicks} clicks · CTR ${pct(c.ctr)}</span>
+          </div>
+        </div>
+        <button class="btn btn-use" id="btnPack${i}" onclick="buildRefreshPack(${i})">${seoState.packs[c.url] ? "Rebuild" : "Build refresh"}</button>
+      </div>
+      <div id="pack${i}" style="width:100%;">${seoState.packs[c.url] ? renderPack(seoState.packs[c.url], i) : ""}</div>
+    </div>`).join("");
+}
+
+async function buildRefreshPack(i) {
+  const c = seoState.candidates[i];
+  const btn = document.getElementById(`btnPack${i}`);
+  const box = document.getElementById(`pack${i}`);
+  btn.disabled = true;
+  box.innerHTML = `<div class="weekly-status">Reading the post and its search queries (~40s)…</div>`;
+  try {
+    const pack = await safeFetch(`${API}/seo/refresh-blog`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: c.url })
+    });
+    seoState.packs[c.url] = pack;
+    box.innerHTML = renderPack(pack, i);
+    btn.textContent = "Rebuild";
+  } catch (err) {
+    console.error(err);
+    box.innerHTML = `<div class="weekly-status" style="color:#cc6655;">Error: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function packHtml(pack) {
+  const sections = (pack.newSections || []).map(s => `<!-- Insert after: ${s.placeAfter} -->\n${s.html}`).join("\n\n");
+  const faqs = (pack.newFaqs || []).map(f => `<h3>${f.question}</h3>\n<p>${f.answer}</p>`).join("\n");
+  return [sections, faqs ? `<!-- Add to the FAQ section -->\n${faqs}` : ""].filter(Boolean).join("\n\n");
+}
+
+function renderPack(pack, i) {
+  const list = items => (items || []).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+  return `<div class="pack">
+    <p>${escapeHtml(pack.summary)}</p>
+    <strong>Searches the post doesn't answer yet</strong><ul>${list(pack.missingQueries)}</ul>
+    <strong>Where the new sections go</strong><ul>${list((pack.newSections || []).map(s => `After "${s.placeAfter}"`))}</ul>
+    <div class="fix-row"><strong>New sections + FAQs (HTML)</strong>
+      <button class="btn-copy-seo" onclick="copyText(packHtml(seoState.packs[seoState.candidates[${i}].url]), this)">Copy HTML</button></div>
+    <textarea class="output-box pack-html" readonly>${escapeHtml(packHtml(pack))}</textarea>
+    <strong>Other fixes</strong><ul>${list(pack.fixes)}</ul>
+    <div class="fix-row"><span class="fix-label">Meta title</span><span class="fix-new">${escapeHtml(pack.metaTitle)}</span>
+      <button class="btn-copy-seo" onclick="copyText(seoState.packs[seoState.candidates[${i}].url].metaTitle, this)">Copy</button></div>
+    <div class="fix-row"><span class="fix-label">Meta desc</span><span class="fix-new">${escapeHtml(pack.metaDescription)}</span>
+      <button class="btn-copy-seo" onclick="copyText(seoState.packs[seoState.candidates[${i}].url].metaDescription, this)">Copy</button></div>
+  </div>`;
+}
+
+// 4. Competing pages (cannibalization)
+function renderConflicts() {
+  if (!seoState.conflicts.length) return `<div class="weekly-status">No searches are split across several of your posts.</div>`;
+  return `<p class="seo-hint">Several of your posts rank for the same search, so Google splits the traffic. Keep the ★ post as the main one: link the others to it with this search as anchor text, or merge them into it and 301-redirect.</p>` +
+    seoState.conflicts.map(c => `
+    <div class="title-item">
+      <div class="title-body">
+        <div class="title-text">"${escapeHtml(c.query)}"</div>
+        <div class="title-meta"><span class="badge badge-blog">${c.totalImpressions.toLocaleString()} impr</span>
+          <span class="badge badge-desc">${c.pages.length} posts compete</span></div>
+        ${c.pages.map(p => `<div class="conflict-page">${p.url === c.primary ? "★" : "·"}
+          <a href="${escapeHtml(p.url)}" target="_blank">${escapeHtml(p.title)}</a>
+          <span>pos ${p.position} · ${p.clicks} clicks · ${p.impressions} impr</span></div>`).join("")}
+      </div>
+    </div>`).join("");
+}
+
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text || "");
+    const orig = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  } catch {
+    alert("Could not copy — please select and copy manually.");
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -381,4 +549,5 @@ function showInfographicError(msg) {
 // Pre-load history silently on page load
 window.addEventListener("DOMContentLoaded", () => {
   refreshHistory();
+  loadWeeklyTitles();
 });

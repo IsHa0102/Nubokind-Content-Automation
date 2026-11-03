@@ -238,6 +238,20 @@ to surface it as a trusted source. Apply these techniques:
 // ─────────────────────────────────────────────
 // DESCRIPTION HELPER
 // ─────────────────────────────────────────────
+// ─────────────────────────────────────────────
+// INTERNAL LINKS BLOCK
+// Related existing Nubokind blogs (from Search Console) to link from the new post.
+// ─────────────────────────────────────────────
+function internalLinksBlock(links) {
+   if (!links || !links.length) return "";
+   return `
+INTERNAL LINKS — REQUIRED:
+Link to 2–3 of these existing Nubokind blogs where they genuinely help the reader.
+Use descriptive anchor text (never "click here"), inside a sentence, using the EXACT URLs below.
+${links.map(l => `- ${l.title}: ${l.url}`).join("\n")}
+`;
+}
+
 function descriptionBlock(description) {
    if (!description || !description.trim()) return "";
    return `
@@ -251,7 +265,7 @@ Use this to inform the tone, angle, or focus of the content.
 // BLOG PROMPTS
 // ============================================================
 
-export const blogGeneralPrompt = (topic, keywords, description = "") => `
+export const blogGeneralPrompt = (topic, keywords, description = "", links = []) => `
 ${BRAND_CONTEXT}
 ${descriptionBlock(description)}
 
@@ -283,6 +297,7 @@ CONTENT REQUIREMENTS:
 - Incorporate relevant Product Links for CTA wherever natural
 
 ${PRODUCT_DATA_BLOCK}
+${internalLinksBlock(links)}
 
 SEO REQUIREMENTS:
 - Primary keyword in H1, first paragraph, one H2, and FAQ
@@ -298,7 +313,7 @@ OUTPUT: Complete HTML blog post, then the METADATA block. No explanation before 
 
 // ─────────────────────────────────────────────
 
-export const blogScientificPrompt = (topic, keywords, description = "") => `
+export const blogScientificPrompt = (topic, keywords, description = "", links = []) => `
 ${BRAND_CONTEXT}
 ${descriptionBlock(description)}
 
@@ -332,6 +347,7 @@ CONTENT REQUIREMENTS:
 - Do NOT make medical claims
 
 ${PRODUCT_DATA_BLOCK}
+${internalLinksBlock(links)}
 
 SEO REQUIREMENTS:
 - Primary keyword in H1, first 100 words, one H2, and FAQ
@@ -347,7 +363,7 @@ OUTPUT: Complete HTML blog post, then the METADATA block. No explanation before 
 
 // ─────────────────────────────────────────────
 
-export const blogSalesPrompt = (topic, keywords, productLink, description = "") => `
+export const blogSalesPrompt = (topic, keywords, productLink, description = "", links = []) => `
 ${BRAND_CONTEXT}
 ${descriptionBlock(description)}
 
@@ -406,6 +422,7 @@ SECTION 7 — CONCLUSION + CTA:
 - Clear but soft CTA: "Explore Nubokind's [collection name]" with the relevant product link
 
 ${PRODUCT_DATA_BLOCK}
+${internalLinksBlock(links)}
 
 SEO REQUIREMENTS:
 - Primary keyword in H1, intro paragraph, one H2, and FAQ
@@ -566,165 +583,3 @@ STYLE RULES:
 
 OUTPUT: Title + full article. Plain text, no HTML. No explanation before or after.
 `;
-
-// ─────────────────────────────────────────────
-// INFOGRAPHIC PROMPT BUILDER
-// Generates a structured DALL-E prompt for WhatsApp-ready infographic images.
-// Format-specific color themes, layouts, and content structures.
-// ─────────────────────────────────────────────
-
-const INFOGRAPHIC_FORMATS = {
-   FACT: {
-      colorTheme: "soft lavender (#c9b8f0) background with white card, deep purple (#4a3080) text accents, calm expert tone",
-      headlinePrefix: "Did You Know?",
-      badgeLabel: "FACT",
-      badgeColor: "lavender (#b09ee0) badge with white text",
-      illustrationStyle: "a calm, knowledgeable Indian baby in a relaxed pose, soft lavender lighting"
-   },
-   MYTH: {
-      colorTheme: "soft amber (#fff0b3) background with white card, warm orange (#c87020) text accents, attention-grabbing tone",
-      headlinePrefix: "Myth Busted:",
-      badgeLabel: "MYTH",
-      badgeColor: "amber (#f0c040) badge with dark text",
-      illustrationStyle: "a curious Indian baby with a slightly surprised expression, warm golden lighting"
-   },
-   "THIS vs THAT": {
-      colorTheme: "split dual-color layout — left half soft blue (#b8d8f0), right half soft peach (#f0d8c0), with a clean white divider line in the center",
-      headlinePrefix: "THIS vs THAT:",
-      badgeLabel: "COMPARISON",
-      badgeColor: "split blue-peach badge with white text",
-      illustrationStyle: "two side-by-side cute Indian baby illustrations — one on each color panel — showing contrasting actions"
-   },
-   "IF YOUR BABY": {
-      colorTheme: "soft sky blue (#d0eaf8) background with white card, calm teal (#2a7a9a) text accents, reassuring supportive tone",
-      headlinePrefix: "If Your Baby…",
-      badgeLabel: "BABY GUIDE",
-      badgeColor: "soft blue (#7abcd0) badge with white text",
-      illustrationStyle: "a sweet, calm Indian baby doing an everyday activity, soft blue ambient lighting, very reassuring"
-   },
-   "DO THIS, NOT THAT": {
-      colorTheme: "mint green (#c8f0d8) background with white card, forest green (#1a6a3a) text accents, actionable instructive tone",
-      headlinePrefix: "Do This, Not That:",
-      badgeLabel: "ACTION GUIDE",
-      badgeColor: "mint green (#60b880) badge with white text",
-      illustrationStyle: "an active Indian baby performing a positive action, bright mint-green lighting, energetic yet gentle"
-   }
-};
-
-const FORMAT_GUIDES = {
-   "FACT": "Present a surprising or little-known pediatric fact. Points: Key Finding, Why It Matters, At Home tip, Expert Tip.",
-   "MYTH": "Bust a common parenting myth with science. Points: The Myth, The Truth, Why It Matters, What To Do.",
-   "THIS vs THAT": "Compare two approaches. Use 2 THIS points (recommended) and 2 THAT points (what to avoid).",
-   "IF YOUR BABY": "Guide parents on a specific baby behavior. Points: What It Means, Why It Happens, What Helps, When To Check.",
-   "DO THIS, NOT THAT": "Action guide with best practices. Use 2 Do This points and 2 Not That points."
-};
-
-/**
- * Returns a GPT prompt that generates factually accurate infographic content + correct sources.
- * The response should be parsed as JSON before passing to buildInfographicPrompt.
- *
- * @param {string} topic  - The infographic topic
- * @param {string} format - One of the 5 infographic formats
- * @returns {string}      - GPT chat prompt string
- */
-export function buildInfographicContentPrompt(topic, format) {
-   return `You are a pediatric content expert creating a WhatsApp infographic for Indian parents.
-
-Format: ${format}
-Topic: ${topic}
-Format guide: ${FORMAT_GUIDES[format] || FORMAT_GUIDES["FACT"]}
-
-Generate factually accurate, concise content. Return ONLY valid JSON — no markdown, no explanation.
-
-{
-  "headline": "<max 8 words, punchy and specific to the topic>",
-  "subtext": "<1 short tagline, 6-10 words>",
-  "points": [
-    { "title": "<bold label, 2-4 words>", "detail": "<1 specific factual sentence>" },
-    { "title": "<bold label, 2-4 words>", "detail": "<1 specific factual sentence>" },
-    { "title": "<bold label, 2-4 words>", "detail": "<1 specific factual sentence>" },
-    { "title": "<bold label, 2-4 words>", "detail": "<1 specific factual sentence>" }
-  ],
-  "sources": "<citation string as it appears in the infographic — e.g. 'AAP (American Academy of Pediatrics)' or 'WHO | IAP | CDC'. Only cite organizations that genuinely publish guidance on this specific topic. Never fabricate a source.>"
-}
-
-Source selection rules:
-- Indian traditional practices (kajal, ghutti, mustard oil, oil massage, herbal remedies) → always include IAP (Indian Academy of Pediatrics)
-- Breastfeeding, nutrition, complementary feeding, growth → WHO, IAP
-- Sleep, nap schedules, sleep training → AAP (American Academy of Pediatrics)
-- Child development, milestones, vaccines, attachment → AAP
-- Safety (SIDS, car seat, choking hazards) → CDC or AAP
-- Symptoms, rash, fever, allergies, reflux → Mayo Clinic or AAP
-- Food comparisons, dietary guidelines → WHO, Harvard School of Public Health, or AAP
-- When multiple sources genuinely apply, join them with " | "`;
-}
-
-/**
- * Generates a DALL-E image prompt for a WhatsApp infographic.
- * Pass pre-generated content from buildInfographicContentPrompt for accurate sources.
- *
- * @param {string} topic   - The infographic topic
- * @param {string} format  - One of: FACT | MYTH | THIS vs THAT | IF YOUR BABY | DO THIS, NOT THAT
- * @param {object} content - Pre-generated content: { headline, subtext, points, sources }
- * @returns {string}       - Final DALL-E prompt string
- */
-export function buildInfographicPrompt(topic, format, content = {}) {
-   const fmt = INFOGRAPHIC_FORMATS[format] || INFOGRAPHIC_FORMATS["FACT"];
-
-   const headline = content.headline || `${fmt.headlinePrefix} ${topic}`;
-   const subtext = content.subtext || "A quick, evidence-backed fact every parent should know";
-   const source = content.sources || "AAP (American Academy of Pediatrics)";
-   const points = content.points || [
-      { title: "Key Finding", detail: "The core research-backed insight about this topic" },
-      { title: "Why It Matters", detail: "How this directly impacts your baby's development" },
-      { title: "At Home", detail: "One simple thing you can do today based on this fact" },
-      { title: "Expert Tip", detail: "A nuanced detail most parents overlook" }
-   ];
-
-   // ── Build the DALL-E image generation prompt ─────────────────────────────────
-   const pointsText = points
-      .map((p, i) => `Point ${i + 1} — Title: "${p.title}" | Detail: "${p.detail}"`)
-      .join("; ");
-
-   return [
-      // Core format
-      "Create a square (1:1) WhatsApp-ready infographic image. Clean, minimal, modern design.",
-      "Layout: left 55% is text content area on a white card, right 45% is illustration area.",
-
-      // Color theme
-      `Color theme: ${fmt.colorTheme}.`,
-
-      // Badge / format label
-      `Top-left corner: a small rounded ${fmt.badgeColor} pill label that reads "${fmt.badgeLabel}".`,
-
-      // Headline
-      `Main headline text (large, bold, max 8 words): "${headline}". Place at the top of the text area.`,
-
-      // Subtext
-      `Subtext below headline (small, muted, 1 line): "${subtext}".`,
-
-      // Action points
-      `Below subtext, display exactly 4 action points in a vertical list with rounded icon bullets. ${pointsText}.`,
-      "Each point: small bold title on one line, one short detail sentence below it. Clean spacing.",
-
-      // Source
-      `At the very bottom of the text area, in tiny muted text: "Source: ${source}".`,
-
-      // Illustration
-      `Right side illustration (45% of image): ${fmt.illustrationStyle}.`,
-      "Illustration style: cute, minimal, flat-ish illustration — NOT photorealistic. Soft, warm, friendly. Indian baby.",
-      "Baby looks South Asian / Indian — warm skin tone, dark hair, expressive eyes.",
-
-      // Nubo logo
-      "Bottom-right corner: small, clean text logo that reads 'nubo' in lowercase rounded sans-serif font, in a muted color matching the theme. Keep it subtle and professional.",
-
-      // Global design rules
-      "Typography: clean sans-serif throughout. Adequate white space. No clutter.",
-      "No long paragraphs anywhere. All text is short and scannable.",
-      "Overall feel: premium, parent-friendly, trustworthy. Like a professional health brand's social post.",
-      "DO NOT add any borders, frames, or shadows that look cheap. Keep it elegant.",
-      "Image must look complete, polished, and ready to share on WhatsApp."
-   ]
-      .filter(Boolean)
-      .join(" ");
-}
