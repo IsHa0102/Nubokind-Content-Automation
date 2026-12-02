@@ -551,6 +551,21 @@
       background: #5a5aff;
     }
 
+    .product-group-name {
+      font-size: 0.78rem;
+      color: #8a8aff;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 14px 0 8px;
+    }
+
+    .title-desc {
+      font-size: 0.8rem;
+      color: #aaa;
+      line-height: 1.5;
+      margin-bottom: 6px;
+    }
+
     .weekly-status {
       color: #555;
       font-size: 0.82rem;
@@ -683,6 +698,23 @@
       <div id="weeklyInsights"></div>
       <div id="weeklyList">
         <div class="weekly-status">Loading this week's titles…</div>
+      </div>
+    </div>
+
+    <!-- Product Blog Ideas Card (Search Console via OpenSEO -> Claude) -->
+    <div class="card" id="productTopicsCard">
+      <div class="weekly-header">
+        <div class="card-title">Product Blog Ideas</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="productTopicsFilter" onchange="renderProductTopics()" style="width:auto;">
+            <option value="">All products</option>
+          </select>
+          <button class="btn btn-copy" id="btnRefreshProductTopics" onclick="loadProductTopics(true)">↻ Refresh</button>
+        </div>
+      </div>
+      <p class="seo-hint">New blog topics for each product, picked from your Search Console data. "Use" fills in the topic, description, product category and keywords.</p>
+      <div id="productTopicsList">
+        <div class="weekly-status">Loading product blog ideas…</div>
       </div>
     </div>
 

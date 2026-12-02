@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import keywordMap from "./keywordMap.js";
 import products from "./productData.js";
 import { getWeeklyTitles } from "./weeklyTitles.js";
+import { getProductTopics } from "./productTopics.js";
 import { getCtrFixes, getRefreshCandidates, buildRefreshPack, getRelatedBlogs, getCannibalization } from "./seoInsights.js";
 
 import {
@@ -225,6 +226,21 @@ app.get("/weekly-titles", async (req, res) => {
   } catch (error) {
     console.error("ERROR /weekly-titles:", error);
     res.status(500).json({ error: "Could not build this week's titles", detail: error.message });
+  }
+});
+
+// ===== GET /product-topics =====
+// 3 SEO/GEO blog ideas per product, each with a short description (cached weekly; ?refresh=1 rebuilds)
+app.get("/product-topics", async (req, res) => {
+  try {
+    if (!process.env.OPENSEO_API_KEY) {
+      return res.status(500).json({ error: "OPENSEO_API_KEY not configured" });
+    }
+    const data = await getProductTopics(callClaude, { refresh: req.query.refresh === "1" });
+    res.json(data);
+  } catch (error) {
+    console.error("ERROR /product-topics:", error);
+    res.status(500).json({ error: "Could not build product blog ideas", detail: error.message });
   }
 });
 

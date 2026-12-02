@@ -372,10 +372,81 @@ function renderWeeklyTitles() {
 function useWeeklyTitle(index) {
   const t = weeklyTitles[index];
   if (!t) return;
+  // Clear a description that came from a previously used product idea
+  const desc = document.getElementById("description");
+  if (selectedTitle?.description && desc.value === selectedTitle.description) desc.value = "";
   selectedTitle = t;
   document.getElementById("topic").value = t.title;
   document.getElementById("category").value = t.category;
   document.getElementById("blogType").value = t.blogType;
+  renderWeeklyTitles();
+  if (productTopics.length) renderProductTopics();
+  document.getElementById("topic").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ─────────────────────────────────────────────
+// Product Blog Ideas → GET /product-topics
+// ─────────────────────────────────────────────
+let productTopics = [];
+
+async function loadProductTopics(refresh = false) {
+  const list = document.getElementById("productTopicsList");
+  const btn = document.getElementById("btnRefreshProductTopics");
+  list.innerHTML = `<div class="weekly-status">${refresh ? "Reading search data and planning topics for every product (~1 min)…" : "Loading product blog ideas…"}</div>`;
+  btn.disabled = true;
+
+  try {
+    const data = await safeFetch(`${API}/product-topics${refresh ? "?refresh=1" : ""}`);
+    productTopics = data.products || [];
+    const filter = document.getElementById("productTopicsFilter");
+    const current = filter.value;
+    filter.innerHTML = `<option value="">All products</option>` + productTopics
+      .map(p => `<option value="${escapeHtml(p.productId)}">${escapeHtml(p.name)}</option>`).join("");
+    filter.value = current;
+    renderProductTopics();
+  } catch (err) {
+    console.error(err);
+    list.innerHTML = `<div class="weekly-status" style="color:#cc6655;">Could not load product ideas: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderProductTopics() {
+  const list = document.getElementById("productTopicsList");
+  const filter = document.getElementById("productTopicsFilter").value;
+  const groups = productTopics.filter(p => !filter || p.productId === filter);
+  if (!groups.some(p => p.topics.length)) {
+    list.innerHTML = `<div class="weekly-status">No product ideas yet — try Refresh.</div>`;
+    return;
+  }
+  list.innerHTML = groups.map(p => `
+    <div class="product-group-name">${escapeHtml(p.name)}</div>
+    ${p.topics.map((t, i) => `
+      <div class="title-item${selectedTitle === t ? " selected" : ""}">
+        <div class="title-body">
+          <div class="title-text">${escapeHtml(t.title)}</div>
+          <div class="title-meta">
+            <span class="badge badge-blog">${escapeHtml(t.blogType)}</span>
+          </div>
+          <div class="title-desc">${escapeHtml(t.description)}</div>
+          <div class="title-keywords">🔑 ${(t.keywords || []).map(escapeHtml).join(", ")}</div>
+          <div class="title-reason">${escapeHtml(t.reason)}</div>
+        </div>
+        <button class="btn btn-use" onclick="useProductTopic('${escapeHtml(p.productId)}', ${i})">Use</button>
+      </div>`).join("")}`).join("");
+}
+
+// Fills the form with a product topic — description, product category and keywords included
+function useProductTopic(productId, index) {
+  const t = productTopics.find(p => p.productId === productId)?.topics[index];
+  if (!t) return;
+  selectedTitle = t;
+  document.getElementById("topic").value = t.title;
+  document.getElementById("description").value = t.description;
+  document.getElementById("category").value = t.category;
+  document.getElementById("blogType").value = t.blogType;
+  renderProductTopics();
   renderWeeklyTitles();
   document.getElementById("topic").scrollIntoView({ behavior: "smooth", block: "center" });
 }
@@ -573,4 +644,5 @@ window.addEventListener("DOMContentLoaded", async () => {
   await loadProductCategories();
   refreshHistory();
   loadWeeklyTitles();
+  loadProductTopics();
 });

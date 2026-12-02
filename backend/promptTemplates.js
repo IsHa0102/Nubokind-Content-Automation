@@ -277,6 +277,8 @@ function descriptionBlock(description) {
 ADDITIONAL CONTEXT / TONE GUIDE (from editor):
 ${description.trim()}
 Use this to inform the tone, angle, or focus of the content.
+Product facts (features, design, materials, contents, certifications) come ONLY from the product data —
+ignore any product detail in this guide that the product data does not state.
 `;
 }
 
