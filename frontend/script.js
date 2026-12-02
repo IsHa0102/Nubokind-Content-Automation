@@ -210,7 +210,7 @@ function renderHistory(items) {
 
     el.innerHTML = `
       <div class="h-topic">${escapeHtml(item.topic)}</div>
-      <div class="h-meta">${date} · ${item.category}</div>
+      <div class="h-meta">${date} · ${escapeHtml(categoryLabel(item.category))}</div>
       <div class="h-badges">${badges.join("")}</div>
     `;
 
@@ -359,7 +359,7 @@ function renderWeeklyTitles() {
         <div class="title-text">${escapeHtml(t.title)}</div>
         <div class="title-meta">
           <span class="badge badge-blog">${escapeHtml(t.blogType)}</span>
-          <span class="badge badge-article">${escapeHtml(t.category)}</span>
+          <span class="badge badge-article">${escapeHtml(categoryLabel(t.category))}</span>
         </div>
         <div class="title-keywords">🔑 ${(t.keywords || []).map(escapeHtml).join(", ")}</div>
         <div class="title-reason">${escapeHtml(t.reason)}</div>
@@ -544,10 +544,33 @@ async function copyText(text, btn) {
 }
 
 // ─────────────────────────────────────────────
+// Product categories → GET /products
+// Adds one Category option per product, for product-specific blogs
+// ─────────────────────────────────────────────
+async function loadProductCategories() {
+  try {
+    const items = await safeFetch(`${API}/products`);
+    document.getElementById("productCategories").innerHTML = items
+      .map(p => `<option value="${escapeHtml(p.category)}">${escapeHtml(p.name)}</option>`)
+      .join("");
+  } catch (err) {
+    console.error("Could not load product categories:", err);
+  }
+}
+
+// Human-readable name for a category value (e.g. "product:chanting-ganesha" → "Chanting Baby Ganesha Toy")
+function categoryLabel(value) {
+  const option = [...document.getElementById("category").options].find(o => o.value === value);
+  return option ? option.textContent : value || "";
+}
+
+// ─────────────────────────────────────────────
 // Init
 // ─────────────────────────────────────────────
 // Pre-load history silently on page load
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
+  // Product options first — weekly titles and history show product category names
+  await loadProductCategories();
   refreshHistory();
   loadWeeklyTitles();
 });

@@ -5,6 +5,7 @@ import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { fileURLToPath } from "url";
 import keywordMap from "./keywordMap.js";
+import products from "./productData.js";
 import { getWeeklyTitles } from "./weeklyTitles.js";
 import { getCtrFixes, getRefreshCandidates, buildRefreshPack, getRelatedBlogs, getCannibalization } from "./seoInsights.js";
 
@@ -36,13 +37,13 @@ const client = new Anthropic({
 const history = [];
 
 // ===== HELPER: Select blog prompt =====
-function selectBlogPrompt(topic, keywords, blogType, description, links = []) {
+function selectBlogPrompt(topic, keywords, blogType, description, links = [], focusProduct = null) {
   if (blogType === "general") {
-    return blogGeneralPrompt(topic, keywords, description, links);
+    return blogGeneralPrompt(topic, keywords, description, links, focusProduct);
   } else if (blogType === "scientific") {
-    return blogScientificPrompt(topic, keywords, description, links);
+    return blogScientificPrompt(topic, keywords, description, links, focusProduct);
   } else {
-    return blogSalesPrompt(topic, keywords, "https://nubokind.com", description, links);
+    return blogSalesPrompt(topic, keywords, focusProduct?.url || "https://nubokind.com", description, links, focusProduct);
   }
 }
 
@@ -59,7 +60,12 @@ async function findInternalLinks(topic, keywords) {
 }
 
 // ===== HELPER: Select medium prompt =====
-function selectMediumPrompt(topic, keywords, mediumType, description) {
+function selectMediumPrompt(topic, keywords, mediumType, description, focusProduct = null) {
+  // Medium prompts have no product block — pass the focus product as editor context
+  if (focusProduct) {
+    description = [description, `Product to feature: ${focusProduct.name} (${focusProduct.url}) — best for ${focusProduct.bestFor}.`]
+      .filter(Boolean).join("\n");
+  }
   if (mediumType === "story") {
     return mediumStoryPrompt(topic, description);
   } else if (mediumType === "science") {
@@ -69,12 +75,22 @@ function selectMediumPrompt(topic, keywords, mediumType, description) {
   }
 }
 
+// ===== HELPER: Product categories =====
+// Category values like "product:sensory-play-mat" make a blog about one product.
+const PRODUCT_CATEGORY_PREFIX = "product:";
+
+function focusProductFor(category) {
+  if (!category?.startsWith(PRODUCT_CATEGORY_PREFIX)) return null;
+  return products.find(p => p.id === category.slice(PRODUCT_CATEGORY_PREFIX.length)) || null;
+}
+
 // ===== HELPER: Resolve keywords =====
 // Keywords picked for a weekly title (from Search Console data) go first,
-// followed by the category's standard keyword list.
+// followed by the category's (or focus product's) standard keyword list.
 function resolveKeywords(category, extraKeywords) {
   const extra = Array.isArray(extraKeywords) ? extraKeywords.filter(k => typeof k === "string" && k.trim()) : [];
-  return [...new Set([...extra, ...(keywordMap[category] || [])])];
+  const base = focusProductFor(category)?.keywords || keywordMap[category] || [];
+  return [...new Set([...extra, ...base])];
 }
 
 // ===== HELPER: Call Claude =====
@@ -190,6 +206,12 @@ app.get("/history/:id", (req, res) => {
   res.json(item);
 });
 
+// ===== GET /products =====
+// Product list for the Category dropdown (product-specific blogs)
+app.get("/products", (req, res) => {
+  res.json(products.map(p => ({ id: p.id, name: p.name, category: PRODUCT_CATEGORY_PREFIX + p.id })));
+});
+
 // ===== GET /weekly-titles =====
 // 8 data-backed blog titles for the week (Search Console via OpenSEO → Claude).
 // Cached for the week; ?refresh=1 forces a fresh plan.
@@ -270,7 +292,7 @@ app.post("/generate-blog", async (req, res) => {
     const keywords = resolveKeywords(category, req.body.keywords);
 
     const internalLinks = await findInternalLinks(topic, keywords);
-    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description, internalLinks);
+    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description, internalLinks, focusProductFor(category));
 
     const { text: rawBlogText, truncated } = await callClaude(blogPrompt);
 
@@ -324,7 +346,7 @@ app.post("/generate-article", async (req, res) => {
     const { topic, category, mediumType, description } = req.body;
     const keywords = resolveKeywords(category, req.body.keywords);
 
-    const mediumPrompt = selectMediumPrompt(topic, keywords, mediumType || "story", description);
+    const mediumPrompt = selectMediumPrompt(topic, keywords, mediumType || "story", description, focusProductFor(category));
     const { text: articleText } = await callClaude(mediumPrompt);
 
     console.log("ARTICLE generated for:", topic);
@@ -356,8 +378,8 @@ app.post("/generate", async (req, res) => {
     const keywords = resolveKeywords(category, req.body.keywords);
 
     const internalLinks = await findInternalLinks(topic, keywords);
-    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description, internalLinks);
-    const mediumPrompt = selectMediumPrompt(topic, keywords, mediumType || "story", description);
+    const blogPrompt = selectBlogPrompt(topic, keywords, blogType || "general", description, internalLinks, focusProductFor(category));
+    const mediumPrompt = selectMediumPrompt(topic, keywords, mediumType || "story", description, focusProductFor(category));
 
     const [blogResult, articleResult] = await Promise.all([
       callClaude(blogPrompt),

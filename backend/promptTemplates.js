@@ -252,6 +252,25 @@ ${links.map(l => `- ${l.title}: ${l.url}`).join("\n")}
 `;
 }
 
+// ─────────────────────────────────────────────
+// FOCUS PRODUCT BLOCK
+// Used when the editor picks a product category — the blog is about this one product.
+// ─────────────────────────────────────────────
+function focusProductBlock(product) {
+   if (!product) return "";
+   return `
+FOCUS PRODUCT — THIS BLOG IS PRODUCT-SPECIFIC:
+This blog is written to rank for and sell: ${product.name} (${product.price}) — ${product.url}
+It is best for: ${product.bestFor}
+- Build the topic around the problems and moments this product genuinely helps with.
+- Use this product's product card (EXACT name, price, URL and image from PRODUCT DATA) as the main product card.
+- Every CTA links to this product's URL.
+- Mention other Nubokind products only if they naturally complement it — at most one, and never as the main pick.
+- Describe only features implied by the product name and "best for" list. Do NOT invent materials,
+  certifications, dimensions, sounds or other specifications.
+`;
+}
+
 function descriptionBlock(description) {
    if (!description || !description.trim()) return "";
    return `
@@ -265,7 +284,7 @@ Use this to inform the tone, angle, or focus of the content.
 // BLOG PROMPTS
 // ============================================================
 
-export const blogGeneralPrompt = (topic, keywords, description = "", links = []) => `
+export const blogGeneralPrompt = (topic, keywords, description = "", links = [], focusProduct = null) => `
 ${BRAND_CONTEXT}
 ${descriptionBlock(description)}
 
@@ -298,6 +317,7 @@ CONTENT REQUIREMENTS:
 
 ${PRODUCT_DATA_BLOCK}
 ${internalLinksBlock(links)}
+${focusProductBlock(focusProduct)}
 
 SEO REQUIREMENTS:
 - Primary keyword in H1, first paragraph, one H2, and FAQ
@@ -313,7 +333,7 @@ OUTPUT: Complete HTML blog post, then the METADATA block. No explanation before 
 
 // ─────────────────────────────────────────────
 
-export const blogScientificPrompt = (topic, keywords, description = "", links = []) => `
+export const blogScientificPrompt = (topic, keywords, description = "", links = [], focusProduct = null) => `
 ${BRAND_CONTEXT}
 ${descriptionBlock(description)}
 
@@ -348,6 +368,7 @@ CONTENT REQUIREMENTS:
 
 ${PRODUCT_DATA_BLOCK}
 ${internalLinksBlock(links)}
+${focusProductBlock(focusProduct)}
 
 SEO REQUIREMENTS:
 - Primary keyword in H1, first 100 words, one H2, and FAQ
@@ -363,7 +384,7 @@ OUTPUT: Complete HTML blog post, then the METADATA block. No explanation before 
 
 // ─────────────────────────────────────────────
 
-export const blogSalesPrompt = (topic, keywords, productLink, description = "", links = []) => `
+export const blogSalesPrompt = (topic, keywords, productLink, description = "", links = [], focusProduct = null) => `
 ${BRAND_CONTEXT}
 ${descriptionBlock(description)}
 
@@ -423,6 +444,7 @@ SECTION 7 — CONCLUSION + CTA:
 
 ${PRODUCT_DATA_BLOCK}
 ${internalLinksBlock(links)}
+${focusProductBlock(focusProduct)}
 
 SEO REQUIREMENTS:
 - Primary keyword in H1, intro paragraph, one H2, and FAQ

@@ -54,6 +54,8 @@ ${products.map(p => `- ${p.name}: ${p.bestFor}`).join("\n")}
 ${Object.keys(keywordMap).join(", ")}
 Guide: teething/teethers → all_teethers; tummy time, high contrast, visual/sensory development,
 play mats, books, flashcards, newborn gifts → books_kit; general newborn toys or brand posts → all_products.
+For sales posts about ONE specific product, use its product category instead:
+${products.map(p => `product:${p.id} (${p.name})`).join(", ")}
 
 === ALLOWED BLOG TYPES ===
 general (practical tips), scientific (developmental science), sales (soft product conversion)
@@ -98,7 +100,7 @@ function parseResponse(text) {
   const validTypes = ["general", "scientific", "sales"];
   data.titles = (data.titles || []).map(t => ({
     ...t,
-    category: keywordMap[t.category] ? t.category : "all_products",
+    category: keywordMap[t.category] || products.some(p => `product:${p.id}` === t.category) ? t.category : "all_products",
     blogType: validTypes.includes(t.blogType) ? t.blogType : "general",
     keywords: Array.isArray(t.keywords) ? t.keywords : []
   }));

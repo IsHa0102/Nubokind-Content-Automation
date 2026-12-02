@@ -705,14 +705,18 @@
         <div class="field">
           <label for="category">Category</label>
           <select id="category">
-            <option value="all_teethers">All Teethers</option>
-            <option value="books_kit">Books / Kit</option>
-            <option value="all_products">All Products</option>
-            <option value="pregnancy">Pregnancy</option>
-            <option value="breastfeeding">Breastfeeding</option>
-            <option value="feeding">Feeding</option>
-            <option value="milestones">Milestones</option>
-            <option value="vaccination">Vaccination</option>
+            <optgroup label="Topics">
+              <option value="all_teethers">All Teethers</option>
+              <option value="books_kit">Books / Kit</option>
+              <option value="all_products">All Products</option>
+              <option value="pregnancy">Pregnancy</option>
+              <option value="breastfeeding">Breastfeeding</option>
+              <option value="feeding">Feeding</option>
+              <option value="milestones">Milestones</option>
+              <option value="vaccination">Vaccination</option>
+            </optgroup>
+            <!-- Filled from GET /products — one option per product (product-specific blogs) -->
+            <optgroup label="Products" id="productCategories"></optgroup>
           </select>
         </div>
         <div class="field">
